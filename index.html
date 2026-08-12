@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Colour Theme Builder</title>
+<style>
+
+/* ── RESET ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  display: flex;
+  background: #101113;
+  -webkit-font-smoothing: antialiased;
+}
+a { text-decoration: none; }
+button { font-family: inherit; }
+img { max-width: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:focus-visible { outline: 2px solid #4B5CF0; outline-offset: 2px; }
+
+/* ── PREVIEW PALETTE TOKENS (defaults; overwritten by JS) ── */
+:root {
+  --p-bg:          #FFFFFF;
+  --p-text:        #000000;
+  --p-card:        #F2F2F2;
+  --p-bg-secondary:#E5E5E5;
+  --p-accent:      #000000;
+}
+
+/* ══════════════════════════════════════════
+   LEFT PANEL — fixed dark tool chrome
+══════════════════════════════════════════ */
+.panel {
+  width: 320px;
+  min-width: 320px;
+  height: 100vh;
+  background: #141517;
+  border-right: 1px solid #212327;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 30;
+}
+
+.panel-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #2A2D34 transparent;
+}
+.panel-scroll::-webkit-scrollbar { width: 4px; }
+.panel-scroll::-webkit-scrollbar-thumb { background: #2A2D34; border-radius: 2px; }
+
+.panel-drag { display: none; }
+
+/* Header */
+.panel-header {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid #1D2025;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.logo-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.logo-mark {
+  width: 22px; height: 22px;
+  background: #4B5CF0;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.logo-mark svg { width: 11px; height: 11px; fill: rgba(255,255,255,0.95); }
+.panel-title { font-size: 13.5px; font-weight: 700; color: #ECEEF5; letter-spacing: -0.01em; }
+.panel-sub   { font-size: 11.5px; color: #52565F; line-height: 1.5; }
+.panel-close {
+  display: none;
+  width: 30px; height: 30px;
+  background: #1D2025;
+  border: none;
+  border-radius: 8px;
+  color: #7A7E8A;
+  font-size: 15px;
+  cursor: pointer;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Section label */
+.slabel { font-size: 10px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #43474F; margin-bottom: 10px; }
+.scaption { font-size: 11px; color: #4A4E57; line-height: 1.5; margin-top: 8px; }
+
+/* ── Palette carousel ── */
+.palette-wrap { padding: 16px 20px 14px; border-bottom: 1px solid #191B1F; }
+.palette-track {
+  display: flex; gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  cursor: grab;
+  scrollbar-width: none;
+  user-select: none;
+}
+.palette-track::-webkit-scrollbar { display: none; }
+.palette-track.dragging { cursor: grabbing; }
+
+.p-item {
+  flex-shrink: 0;
+  width: 72px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 2px solid #26282E;
+  cursor: pointer;
+  transition: border-color 0.14s, transform 0.14s;
+}
+.p-item:hover        { border-color: #40444E; transform: translateY(-1px); }
+.p-item.active       { border-color: #4B5CF0; }
+.p-item.active:hover { border-color: #6B7BF3; }
+
+.p-swatches { display: flex; height: 40px; }
+.p-swatches > span { flex: 1; }
+.p-name {
+  font-size: 9.5px; font-weight: 600; color: #46494F;
+  text-align: center; padding: 4px 3px 5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: #191B1F;
+}
+
+/* ── Colour role pickers ── */
+.roles-wrap { padding: 16px 20px 4px; display: flex; flex-direction: column; gap: 13px; }
+
+.role { display: flex; flex-direction: column; gap: 5px; }
+.role-label {
+  font-size: 12px; font-weight: 600; color: #9DA2B0;
+  display: flex; align-items: center; justify-content: space-between; gap: 7px;
+}
+.role-label-left { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.role-check { width: 18px; height: 18px; accent-color: #4B5CF0; cursor: pointer; flex-shrink: 0; }
+.role-check:disabled { cursor: default; opacity: 0.5; }
+.role-req { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #383B44; }
+.role-var {
+  font-size: 9.5px; font-weight: 500;
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+  color: #3A3E48; background: #191B1F; padding: 1px 6px; border-radius: 4px;
+}
+.contrast-badge {
+  font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 20px;
+  letter-spacing: 0.02em; white-space: nowrap;
+}
+.contrast-badge.good { background: rgba(46,158,91,0.16); color: #4CC17E; }
+.contrast-badge.ok   { background: rgba(201,138,31,0.16); color: #E0A73F; }
+.contrast-badge.bad  { background: rgba(214,69,69,0.16);  color: #E8716F; }
+
+.role-input-row {
+  display: flex; align-items: center; gap: 8px;
+  background: #0E0F11; border: 1px solid #24262D; border-radius: 8px;
+  padding: 7px 11px; transition: border-color 0.14s, opacity 0.15s;
+}
+.role-input-row:focus-within { border-color: #383C48; }
+
+.role.inactive .role-input-row { opacity: 0.4; pointer-events: none; }
+
+.swatch-wrap { position: relative; flex-shrink: 0; }
+.swatch {
+  width: 26px; height: 26px; border-radius: 6px; flex-shrink: 0;
+  position: relative; overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.07);
+  cursor: pointer; transition: transform 0.1s;
+  display: block;
+}
+.swatch:hover { transform: scale(1.1); }
+.swatch input[type="color"] {
+  position: absolute; inset: -12px;
+  width: calc(100% + 24px); height: calc(100% + 24px);
+  opacity: 0; cursor: pointer; border: none; padding: 0;
+}
+.swatch-edit-badge {
+  position: absolute; bottom: -3px; right: -3px;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #4B5CF0; border: 2px solid #0E0F11;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+.swatch-edit-badge svg { width: 7px; height: 7px; }
+.hex-in {
+  flex: 1; background: transparent; border: none; outline: none;
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+  font-size: 13px; color: #ECEEF5; letter-spacing: 0.04em; caret-color: #4B5CF0;
+  min-width: 0;
+}
+.hex-in::selection { background: #4B5CF025; }
+
+.role-count { font-size: 10.5px; color: #4A4E57; }
+.role-count b { color: #9DA2B0; font-weight: 700; font-variant-numeric: tabular-nums; }
+#allRoles .slabel { margin-bottom: 0; }
+
+/* ── Panel footer / actions ── */
+.panel-footer {
+  flex-shrink: 0; padding: 16px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #191B1F;
+  display: flex; flex-direction: column; gap: 8px;
+  background: #141517;
+}
+.credit { text-align: right; font-size: 10.5px; color: #34373E; margin-top: 2px; }
+.credit a { color: #565B66; font-weight: 600; transition: color 0.14s; }
+.credit a:hover { color: #9DA2B0; }
+.btn-export {
+  width: 100%; padding: 11px; background: #4B5CF0; color: #fff; border: none;
+  border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background 0.14s, transform 0.1s; letter-spacing: 0.005em;
+}
+.btn-export:hover  { background: #5B6CF2; }
+.btn-export:active { transform: scale(0.98); }
+
+/* ══════════════════════════════════════════
+   MOBILE: panel becomes a bottom sheet
+══════════════════════════════════════════ */
+.panel-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(8,9,10,0.55);
+  z-index: 25;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+.fab-customize {
+  display: none;
+  position: fixed;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  right: 18px;
+  z-index: 20;
+  background: #4B5CF0;
+  color: #fff;
+  border: none;
+  border-radius: 100px;
+  padding: 13px 20px 13px 17px;
+  font-size: 13.5px; font-weight: 700;
+  align-items: center; gap: 8px;
+  box-shadow: 0 10px 26px rgba(0,0,0,0.35);
+  cursor: pointer;
+}
+.fab-swatch-row { display: flex; }
+.fab-swatch-row span { width: 9px; height: 16px; border-radius: 3px; margin-left: -4px; border: 1.5px solid #4B5CF0; }
+.fab-swatch-row span:first-child { margin-left: 0; }
+
+@media (max-width: 900px) {
+  body { overflow: hidden; }
+  .panel {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    width: 100%; min-width: 0;
+    height: auto;
+    max-height: 86vh;
+    border-radius: 18px 18px 0 0;
+    border-right: none;
+    border-top: 1px solid #24262D;
+    box-shadow: 0 -14px 40px rgba(0,0,0,0.45);
+    transform: translateY(105%);
+    transition: transform 0.3s cubic-bezier(.32,.72,0,1);
+  }
+  .panel.open { transform: translateY(0); }
+  .panel-drag { display: block; width: 36px; height: 4px; border-radius: 3px; background: #2A2D34; margin: 10px auto 0; flex-shrink: 0; }
+  .panel-close { display: flex; }
+  .panel-overlay { display: block; }
+  .panel-overlay.open { opacity: 1; pointer-events: auto; }
+  .fab-customize { display: flex; }
+  .preview { width: 100%; }
+}
+
+/* ══════════════════════════════════════════
+   RIGHT — scrollable preview
+══════════════════════════════════════════ */
+.preview {
+  flex: 1;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--p-bg);
+  transition: background 0.2s;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--p-text) 15%, transparent) transparent;
+}
+
+/* ══════════════════════════════════════════
+   PREVIEW WEBSITE
+══════════════════════════════════════════ */
+
+.s-nav {
+  background: var(--p-card);
+  border-bottom: 1px solid color-mix(in srgb, var(--p-text) 8%, transparent);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 clamp(20px, 4vw, 52px); height: 58px;
+  position: sticky; top: 0; z-index: 5;
+}
+.s-logo { font-size: 16.5px; font-weight: 800; color: var(--p-text); letter-spacing: -0.03em; display: flex; align-items: center; gap: 7px; }
+.s-logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--p-accent); flex-shrink: 0; }
+.s-nav-links { list-style: none; display: flex; gap: 26px; }
+.s-nav-links a { font-size: 13.5px; font-weight: 500; color: color-mix(in srgb, var(--p-text) 55%, transparent); transition: color 0.14s; }
+.s-nav-links a:hover { color: var(--p-text); }
+.s-nav-cta { padding: 8px 17px; background: var(--p-accent); color: var(--p-bg); border-radius: 7px; font-size: 13px; font-weight: 600; transition: opacity 0.14s; }
+.s-nav-cta:hover { opacity: 0.88; }
+@media (max-width: 640px) { .s-nav-links { display: none; } }
+
+.s-hero { padding: clamp(48px, 9vw, 90px) clamp(20px, 4vw, 52px) clamp(48px, 8vw, 72px); max-width: 720px; }
+.s-badge {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: color-mix(in srgb, var(--p-accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--p-accent) 20%, transparent);
+  color: var(--p-accent); padding: 5px 13px; border-radius: 100px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0.01em; margin-bottom: 24px;
+}
+.s-badge-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--p-accent); }
+.s-hero h1 {
+  font-size: clamp(32px, 6vw, 54px); font-weight: 800; color: var(--p-text);
+  line-height: 1.08; letter-spacing: -0.035em; margin-bottom: 18px; text-wrap: balance;
+}
+.s-hero h1 em { font-style: normal; color: var(--p-accent); }
+.s-hero p { font-size: clamp(15px, 2vw, 17px); color: color-mix(in srgb, var(--p-text) 55%, transparent); line-height: 1.7; margin-bottom: 32px; max-width: 520px; }
+.s-hero-btns { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.btn-primary {
+  padding: 13px 24px; background: var(--p-accent); color: var(--p-bg); border-radius: 9px;
+  font-size: 14.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+  transition: opacity 0.14s, transform 0.12s;
+}
+.btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn-ghost {
+  padding: 13px 24px; color: var(--p-text);
+  border: 1.5px solid color-mix(in srgb, var(--p-text) 18%, transparent);
+  border-radius: 9px; font-size: 14.5px; font-weight: 600; transition: border-color 0.14s;
+}
+.btn-ghost:hover { border-color: color-mix(in srgb, var(--p-text) 32%, transparent); }
+
+.s-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid color-mix(in srgb, var(--p-text) 7%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--p-text) 7%, transparent);
+  background: var(--p-bg-secondary);
+}
+.s-stat { padding: 24px 0 24px clamp(18px, 3vw, 52px); border-right: 1px solid color-mix(in srgb, var(--p-text) 7%, transparent); }
+.s-stat:last-child { border-right: none; }
+.s-stat-num { font-size: clamp(20px, 3vw, 28px); font-weight: 800; color: var(--p-accent); letter-spacing: -0.03em; line-height: 1; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.s-stat-label { font-size: 12px; color: color-mix(in srgb, var(--p-text) 50%, transparent); font-weight: 500; }
+@media (max-width: 640px) { .s-stats { grid-template-columns: repeat(2, 1fr); } .s-stat:nth-child(2) { border-right: none; } .s-stat:nth-child(1), .s-stat:nth-child(2) { border-bottom: 1px solid color-mix(in srgb, var(--p-text) 7%, transparent); } }
+
+.s-section { padding: clamp(48px, 8vw, 72px) clamp(20px, 4vw, 52px); }
+.s-eyebrow { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--p-accent); margin-bottom: 9px; }
+.s-h2 { font-size: clamp(23px, 3.5vw, 34px); font-weight: 800; color: var(--p-text); letter-spacing: -0.025em; margin-bottom: 11px; text-wrap: balance; }
+.s-lead { font-size: 14.5px; color: color-mix(in srgb, var(--p-text) 53%, transparent); line-height: 1.65; max-width: 480px; margin-bottom: 40px; }
+
+.feat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.feat-card {
+  background: var(--p-card); border: 1px solid color-mix(in srgb, var(--p-text) 7%, transparent);
+  border-radius: 10px; padding: 22px; transition: border-color 0.15s, transform 0.15s;
+}
+.feat-card:hover { border-color: color-mix(in srgb, var(--p-accent) 26%, transparent); transform: translateY(-2px); }
+.feat-icon {
+  width: 36px; height: 36px; border-radius: 8px;
+  background: color-mix(in srgb, var(--p-accent) 11%, transparent); color: var(--p-accent);
+  display: flex; align-items: center; justify-content: center; font-size: 17px; margin-bottom: 13px;
+}
+.feat-title { font-size: 14.5px; font-weight: 700; color: var(--p-text); margin-bottom: 6px; letter-spacing: -0.01em; }
+.feat-desc { font-size: 13px; color: color-mix(in srgb, var(--p-text) 52%, transparent); line-height: 1.58; }
+@media (max-width: 860px) { .feat-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .feat-grid { grid-template-columns: 1fr; } }
+
+.blog-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.blog-card { background: var(--p-card); border: 1px solid color-mix(in srgb, var(--p-text) 7%, transparent); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.15s; }
+.blog-card:hover { transform: translateY(-2px); }
+.blog-img { width: 100%; height: 180px; object-fit: cover; display: block; background: color-mix(in srgb, var(--p-accent) 9%, var(--p-card)); }
+.blog-body { padding: 18px 20px 21px; flex: 1; display: flex; flex-direction: column; }
+.blog-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--p-accent); margin-bottom: 7px; }
+.blog-title { font-size: 14.5px; font-weight: 700; color: var(--p-text); line-height: 1.35; margin-bottom: 7px; letter-spacing: -0.01em; }
+.blog-excerpt { font-size: 13px; color: color-mix(in srgb, var(--p-text) 52%, transparent); line-height: 1.55; flex: 1; margin-bottom: 14px; }
+.blog-link { font-size: 13px; font-weight: 600; color: var(--p-accent); align-self: flex-start; }
+@media (max-width: 860px) { .blog-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .blog-grid { grid-template-columns: 1fr; } }
+
+.s-split {
+  padding: clamp(48px, 8vw, 72px) clamp(20px, 4vw, 52px);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center;
+  background: var(--p-bg-secondary);
+  border-top: 1px solid color-mix(in srgb, var(--p-text) 7%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--p-text) 7%, transparent);
+}
+.split-text h2 { font-size: clamp(21px, 3vw, 32px); font-weight: 800; color: var(--p-text); letter-spacing: -0.025em; margin-bottom: 13px; text-wrap: balance; }
+.split-text p { font-size: 14.5px; color: color-mix(in srgb, var(--p-text) 55%, transparent); line-height: 1.7; margin-bottom: 9px; }
+.split-text p:last-of-type { margin-bottom: 20px; }
+.split-cta { font-size: 14px; font-weight: 600; color: var(--p-accent); display: inline-flex; align-items: center; gap: 5px; }
+.split-img-wrap { border-radius: 12px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--p-text) 8%, transparent); }
+.split-img-wrap img { width: 100%; display: block; }
+@media (max-width: 760px) { .s-split { grid-template-columns: 1fr; gap: 28px; } .split-img-wrap { order: -1; } }
+
+.test-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.test-card { background: var(--p-card); border: 1px solid color-mix(in srgb, var(--p-text) 7%, transparent); border-radius: 10px; padding: 22px; }
+.test-stars { color: var(--p-accent); font-size: 13px; letter-spacing: 2px; margin-bottom: 11px; }
+.test-quote { font-size: 14px; color: color-mix(in srgb, var(--p-text) 70%, transparent); line-height: 1.65; margin-bottom: 16px; }
+.test-author { display: flex; align-items: center; gap: 10px; }
+.test-avatar { width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--p-accent) 15%, transparent); color: var(--p-accent); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.test-name { font-size: 13px; font-weight: 700; color: var(--p-text); letter-spacing: -0.01em; }
+.test-role { font-size: 11.5px; color: color-mix(in srgb, var(--p-text) 42%, transparent); }
+@media (max-width: 640px) { .test-grid { grid-template-columns: 1fr; } }
+
+.s-cta {
+  padding: clamp(56px, 9vw, 84px) clamp(20px, 4vw, 52px); text-align: center;
+  background: var(--p-bg-secondary);
+  border-top: 1px solid color-mix(in srgb, var(--p-accent) 14%, transparent);
+  display: flex; flex-direction: column; align-items: center;
+}
+.s-cta h2 { font-size: clamp(24px, 4vw, 40px); font-weight: 800; color: var(--p-text); letter-spacing: -0.03em; margin-bottom: 13px; text-wrap: balance; }
+.s-cta p { font-size: 15px; color: color-mix(in srgb, var(--p-text) 55%, transparent); margin-bottom: 28px; max-width: 400px; }
+
+.s-footer {
+  background: var(--p-card);
+  border-top: 1px solid color-mix(in srgb, var(--p-text) 8%, transparent);
+  padding: 30px clamp(20px, 4vw, 52px);
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+}
+.s-footer-logo { font-size: 15px; font-weight: 800; color: var(--p-text); letter-spacing: -0.025em; display: flex; align-items: center; gap: 6px; }
+.s-footer-links { display: flex; gap: 18px; flex-wrap: wrap; }
+.s-footer-links a { font-size: 12.5px; color: color-mix(in srgb, var(--p-text) 40%, transparent); transition: color 0.13s; }
+.s-footer-links a:hover { color: color-mix(in srgb, var(--p-text) 70%, transparent); }
+.s-footer-copy { font-size: 12px; color: color-mix(in srgb, var(--p-text) 30%, transparent); }
+
+/* ══════════════════════════════════════════
+   EXPORT MODAL
+══════════════════════════════════════════ */
+.modal-back {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(8px); z-index: 100; align-items: center; justify-content: center;
+  padding: 20px;
+}
+.modal-back.open { display: flex; }
+.modal {
+  background: #191B20; border: 1px solid #252930; border-radius: 16px;
+  width: 456px; max-width: 100%; max-height: calc(100vh - 40px); overflow-y: auto;
+  box-shadow: 0 28px 70px rgba(0,0,0,0.55);
+  scrollbar-width: thin; scrollbar-color: #27292E transparent;
+}
+.modal-head { padding: 20px 22px 17px; border-bottom: 1px solid #252930; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: #191B20; }
+.modal-title { font-size: 14.5px; font-weight: 700; color: #ECEEF5; letter-spacing: -0.01em; }
+.modal-x { width: 28px; height: 28px; background: #252930; border: none; border-radius: 7px; color: #6A6E7A; cursor: pointer; font-size: 14px; line-height: 1; display: flex; align-items: center; justify-content: center; transition: background 0.13s, color 0.13s; }
+.modal-x:hover { background: #2E3240; color: #ECEEF5; }
+.modal-body { padding: 20px 22px; }
+.field-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #52565F; margin-bottom: 7px; }
+.name-field { width: 100%; background: #0E1012; border: 1px solid #252930; border-radius: 8px; color: #ECEEF5; font-size: 13.5px; padding: 9px 12px; outline: none; font-family: inherit; margin-bottom: 18px; transition: border-color 0.13s; }
+.name-field::placeholder { color: #333740; }
+.name-field:focus { border-color: #4B5CF0; }
+
+.m-colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 9px; margin-bottom: 20px; }
+.m-cell { background: #111316; border: 1px solid #252930; border-radius: 9px; padding: 11px 12px; display: flex; align-items: center; gap: 10px; }
+.m-swatch { width: 30px; height: 30px; border-radius: 7px; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.05); }
+.m-role { font-size: 10.5px; color: #50545D; margin-bottom: 2px; }
+.m-hex { font-size: 13px; font-weight: 600; color: #ECEEF5; font-family: 'SF Mono', 'Cascadia Code', monospace; letter-spacing: 0.02em; }
+
+.fmt-tabs { display: flex; gap: 5px; margin-bottom: 11px; flex-wrap: wrap; }
+.fmt-tab { padding: 5px 12px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer; border: 1px solid #252930; background: transparent; color: #52565F; transition: all 0.13s; }
+.fmt-tab:hover  { color: #8A8E9A; border-color: #353840; }
+.fmt-tab.active { background: #4B5CF0; border-color: #4B5CF0; color: #fff; }
+
+.code-block {
+  background: #0E1012; border: 1px solid #252930; border-radius: 9px; padding: 13px 14px;
+  font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'Courier New', monospace;
+  font-size: 12px; color: #8898B8; line-height: 1.72; margin-bottom: 13px;
+  white-space: pre; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #252930 transparent;
+  min-height: 70px;
+}
+.btn-copy {
+  width: 100%; padding: 10px; background: #4B5CF0; color: #fff; border: none; border-radius: 8px;
+  font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center;
+  justify-content: center; gap: 6px; transition: background 0.13s; font-family: inherit;
+}
+.btn-copy:hover  { background: #5B6CF2; }
+.btn-copy.copied { background: #1A9B72; }
+
+@media (max-width: 420px) {
+  .modal-body { padding: 16px; }
+  .m-colors { grid-template-columns: 1fr; }
+}
+
+</style>
+</head>
+<body>
+
+<div class="panel-overlay" id="panelOverlay"></div>
+
+<!-- ══ LEFT PANEL / MOBILE SHEET ══════════════════════════ -->
+<aside class="panel" id="panel">
+  <div class="panel-drag"></div>
+
+  <div class="panel-header">
+    <div>
+      <div class="logo-row">
+        <div class="logo-mark">
+          <svg viewBox="0 0 11 11"><rect x="0.5" y="0.5" width="4" height="4" rx="1"/><rect x="6.5" y="0.5" width="4" height="4" rx="1"/><rect x="0.5" y="6.5" width="4" height="4" rx="1"/><rect x="6.5" y="6.5" width="4" height="4" rx="1"/></svg>
+        </div>
+        <span class="panel-title">Colour Theme Builder</span>
+      </div>
+      <p class="panel-sub">Pick colours, preview them live, export the palette to your designer.</p>
+    </div>
+    <button class="panel-close" id="panelClose" aria-label="Close">✕</button>
+  </div>
+
+  <div class="panel-scroll">
+
+    <div class="palette-wrap">
+      <div class="slabel">Preset Palettes</div>
+      <div class="palette-track" id="paletteTrack"></div>
+      <div class="scaption">Pick a starting point above, or check the boxes below to customise every colour ↓</div>
+    </div>
+
+    <div class="roles-wrap" id="allRoles"></div>
+
+  </div><!-- /panel-scroll -->
+
+  <div class="panel-footer">
+    <button class="btn-export" id="btnExport">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6.5 8.5V1.5M3.5 5.5l3 3 3-3M1.5 11h10"/>
+      </svg>
+      Export Palette
+    </button>
+    <div class="credit">Made by <a href="https://rushanhaque.online" target="_blank" rel="noopener noreferrer">Rushan Haque</a></div>
+  </div>
+</aside>
+
+<button class="fab-customize" id="fabCustomize">
+  <span class="fab-swatch-row" id="fabSwatches"></span>
+  Customise colours
+</button>
+
+<!-- ══ PREVIEW ══════════════════════════════ -->
+<main class="preview" id="preview">
+
+  <nav class="s-nav">
+    <div class="s-logo"><div class="s-logo-dot"></div>Forma</div>
+    <ul class="s-nav-links">
+      <li><a href="#">Features</a></li>
+      <li><a href="#">Pricing</a></li>
+      <li><a href="#">Blog</a></li>
+      <li><a href="#">Docs</a></li>
+    </ul>
+    <a href="#" class="s-nav-cta" id="ctaGetStarted1">Get started free</a>
+  </nav>
+
+  <section class="s-hero">
+    <div class="s-badge"><span class="s-badge-dot"></span>Now in public beta</div>
+    <h1>Design systems that<br><em>actually scale</em></h1>
+    <p>Forma gives your team a shared visual language — tokens, components, and docs that stay in sync as your product grows.</p>
+    <div class="s-hero-btns">
+      <a href="#" class="btn-primary">Start building free →</a>
+      <a href="#" class="btn-ghost">See how it works</a>
+    </div>
+  </section>
+
+  <div class="s-stats">
+    <div class="s-stat"><div class="s-stat-num">14k+</div><div class="s-stat-label">Teams using Forma</div></div>
+    <div class="s-stat"><div class="s-stat-num">4.8★</div><div class="s-stat-label">Average rating</div></div>
+    <div class="s-stat"><div class="s-stat-num">99.9%</div><div class="s-stat-label">Uptime guarantee</div></div>
+    <div class="s-stat"><div class="s-stat-num">2.4M</div><div class="s-stat-label">Components synced</div></div>
+  </div>
+
+  <section class="s-section">
+    <div class="s-eyebrow">Features</div>
+    <h2 class="s-h2">Built for the long haul</h2>
+    <p class="s-lead">Every feature is designed for teams that are serious about consistency without slowing down shipping.</p>
+    <div class="feat-grid">
+      <div class="feat-card"><div class="feat-icon">⬡</div><div class="feat-title">Token Management</div><div class="feat-desc">One source of truth for colour, spacing, radius, and typography decisions across your entire product.</div></div>
+      <div class="feat-card"><div class="feat-icon">◎</div><div class="feat-title">Live Documentation</div><div class="feat-desc">Auto-generated docs that stay accurate. No more stale Notion pages or out-of-sync Storybook stories.</div></div>
+      <div class="feat-card"><div class="feat-icon">↗</div><div class="feat-title">Multi-brand Support</div><div class="feat-desc">Run multiple brand identities from a single system. Swap themes in seconds with semantic token layers.</div></div>
+      <div class="feat-card"><div class="feat-icon">⌘</div><div class="feat-title">Figma Sync</div><div class="feat-desc">Bidirectional sync with Figma variables keeps design and production code in lockstep — always.</div></div>
+      <div class="feat-card"><div class="feat-icon">⊕</div><div class="feat-title">Version Control</div><div class="feat-desc">Full history of every token change, with rollback and branching so you can experiment safely.</div></div>
+      <div class="feat-card"><div class="feat-icon">◐</div><div class="feat-title">Dark Mode First</div><div class="feat-desc">Semantic token layers so both themes always resolve cleanly and every surface stays readable.</div></div>
+    </div>
+  </section>
+
+  <section class="s-section" style="padding-top:0">
+    <div class="s-eyebrow">From the blog</div>
+    <h2 class="s-h2">Thoughts on design systems</h2>
+    <p class="s-lead">Essays, case studies, and deep dives from our team and the community.</p>
+    <div class="blog-grid">
+      <div class="blog-card">
+        <img class="blog-img" src="https://picsum.photos/seed/forma-aa/600/380" alt="Design tokens">
+        <div class="blog-body">
+          <div class="blog-tag">Design Systems</div>
+          <div class="blog-title">Why design tokens are the real foundation of a scalable UI</div>
+          <div class="blog-excerpt">Naming and structuring tokens the right way changes everything about how your team ships consistently at speed.</div>
+          <a href="#" class="blog-link">Read article →</a>
+        </div>
+      </div>
+      <div class="blog-card">
+        <img class="blog-img" src="https://picsum.photos/seed/forma-bb/600/380" alt="Engineering">
+        <div class="blog-body">
+          <div class="blog-tag">Engineering</div>
+          <div class="blog-title">How we kept our CSS bundle under 12 kB as the system grew to 400 components</div>
+          <div class="blog-excerpt">The architectural decisions behind Forma's output being lean at any scale.</div>
+          <a href="#" class="blog-link">Read article →</a>
+        </div>
+      </div>
+      <div class="blog-card">
+        <img class="blog-img" src="https://picsum.photos/seed/forma-cc/600/380" alt="Process">
+        <div class="blog-body">
+          <div class="blog-tag">Process</div>
+          <div class="blog-title">Running a design system audit without derailing your product team</div>
+          <div class="blog-excerpt">A practical playbook for identifying inconsistencies and getting cross-functional buy-in to fix them.</div>
+          <a href="#" class="blog-link">Read article →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="s-split">
+    <div class="split-text">
+      <div class="s-eyebrow" style="margin-bottom:9px">Our approach</div>
+      <h2>Precision without the overhead</h2>
+      <p>Most design system tools are built for enterprises with dedicated tooling teams. Forma is built for product teams who need the same results without the setup cost.</p>
+      <p>Start with your tokens, connect your Figma file, and you have a living system in under an hour. Most teams ship their first deployment the same day.</p>
+      <a href="#" class="split-cta">Learn how it works →</a>
+    </div>
+    <div class="split-img-wrap">
+      <img src="https://picsum.photos/seed/forma-dd/800/560" alt="Forma dashboard">
+    </div>
+  </div>
+
+  <section class="s-section">
+    <div class="s-eyebrow">Testimonials</div>
+    <h2 class="s-h2">Trusted by design-led teams</h2>
+    <p class="s-lead" style="margin-bottom:32px">From early-stage startups to scaled engineering organisations.</p>
+    <div class="test-grid">
+      <div class="test-card">
+        <div class="test-stars">★★★★★</div>
+        <div class="test-quote">"We migrated our entire design system to Forma in a sprint. The Figma sync alone saved us hours every release cycle."</div>
+        <div class="test-author"><div class="test-avatar">RP</div><div><div class="test-name">Riya Patel</div><div class="test-role">Senior Design Eng, Vercel</div></div></div>
+      </div>
+      <div class="test-card">
+        <div class="test-stars">★★★★★</div>
+        <div class="test-quote">"Token versioning saved us during a rebrand. We rolled back two weeks of changes in minutes, not a full redesign sprint."</div>
+        <div class="test-author"><div class="test-avatar">ML</div><div><div class="test-name">Marc Laurier</div><div class="test-role">Head of Product Design, Linear</div></div></div>
+      </div>
+      <div class="test-card">
+        <div class="test-stars">★★★★★</div>
+        <div class="test-quote">"Multi-brand support is the feature I didn't know I needed. We run three product lines off one system now — it's seamless."</div>
+        <div class="test-author"><div class="test-avatar">SG</div><div><div class="test-name">Sophie Grant</div><div class="test-role">VP Design, Loom</div></div></div>
+      </div>
+      <div class="test-card">
+        <div class="test-stars">★★★★★</div>
+        <div class="test-quote">"The docs auto-generation is genuinely magic. Our designers and engineers finally share the same language for components."</div>
+        <div class="test-author"><div class="test-avatar">JK</div><div><div class="test-name">James Kim</div><div class="test-role">Lead Engineer, Notion</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="s-cta">
+    <h2>Ready to build your system?</h2>
+    <p>Join thousands of teams shipping consistent, beautiful products with Forma.</p>
+    <a href="#" class="btn-primary" id="ctaGetStarted2">Get started — it's free</a>
+  </div>
+
+  <footer class="s-footer">
+    <div class="s-footer-logo"><div class="s-logo-dot"></div>Forma</div>
+    <div class="s-footer-links">
+      <a href="#">Privacy</a><a href="#">Terms</a><a href="#">Status</a><a href="#">Changelog</a>
+    </div>
+    <div class="s-footer-copy">© 2025 Forma, Inc.</div>
+  </footer>
+
+</main>
+
+<!-- ══ EXPORT MODAL ══════════════════════════ -->
+<div class="modal-back" id="modalBack">
+  <div class="modal">
+    <div class="modal-head">
+      <span class="modal-title">Export Palette</span>
+      <button class="modal-x" id="modalX" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-label">Palette name</div>
+      <input class="name-field" id="nameField" type="text" placeholder="e.g. Ocean Breeze, Brand Dark…">
+
+      <div class="field-label">Your colours</div>
+      <div class="m-colors" id="mColors"></div>
+
+      <div class="field-label" style="margin-bottom:8px">Export format</div>
+      <div class="fmt-tabs" id="fmtTabs">
+        <button class="fmt-tab active" data-fmt="css">CSS Variables</button>
+        <button class="fmt-tab" data-fmt="json">JSON</button>
+        <button class="fmt-tab" data-fmt="figma">Figma Tokens</button>
+        <button class="fmt-tab" data-fmt="plain">Plain Text</button>
+      </div>
+      <div class="code-block" id="codeBlock"></div>
+      <button class="btn-copy" id="btnCopy">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M1 9V2a1 1 0 011-1h7"/></svg>
+        Copy to clipboard
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── ROLE DEFINITIONS ── */
+const ROLE_DEFS = [
+  { key:"bg",          label:"Background",           cssVar:"--color-bg",            figmaKey:"color/background",           required:true  },
+  { key:"text",         label:"Text",                 cssVar:"--color-text",          figmaKey:"color/text",                 required:true  },
+  { key:"card",         label:"Card / Surface",       cssVar:"--color-card",          figmaKey:"color/card",                 required:false },
+  { key:"secondaryBg",  label:"Secondary Background", cssVar:"--color-bg-secondary",  figmaKey:"color/background-secondary", required:false },
+  { key:"accent",       label:"Accent",                cssVar:"--color-accent",        figmaKey:"color/accent",               required:false },
+];
+
+/* ── PRESETS — sourced from the supplied palette pack ── */
+const PRESETS = [
+  { name:"White & Black",         bg:"#FFFFFF", text:"#000000" },
+  { name:"Slate & Paper",         bg:"#F7F8F9", text:"#3E4C5E" },
+  { name:"Plum & Cream",          bg:"#F7F1E6", text:"#3D2436" },
+  { name:"Burgundy & Ivory",      bg:"#EFEAE0", text:"#6B2737" },
+  { name:"Navy & Mist",           bg:"#EAF1F5", text:"#1E355C" },
+  { name:"Midnight & Warm White", bg:"#F7F4EE", text:"#1A2332" },
+  { name:"Sage & Ink",            bg:"#BCCCB6", text:"#000000" },
+  { name:"Peach & Cobalt",        bg:"#FFD2AD", text:"#10288C" },
+  { name:"Eucalyptus & Snow",     bg:"#F4F7F2", text:"#7C9885" },
+  { name:"Umber & Linen",         bg:"#F5EFE4", text:"#7A3B1D" },
+  { name:"Aubergine & Fog",       bg:"#F8F5F2", text:"#2D2438" },
+  { name:"Pine & Cream",          bg:"#F8F6F1", text:"#0F4C3A" },
+  { name:"Moss & Ivory",          bg:"#FBFAF7", text:"#8CA88A" },
+  { name:"Mauve & Sand",          bg:"#E8DCC8", text:"#5B3A4E" },
+  { name:"Teal & Blush",          bg:"#F9ECE5", text:"#014B43" },
+  { name:"Espresso & Rose White", bg:"#F8F2F3", text:"#35261D" },
+  { name:"Steel Blue & Blush",    bg:"#FFF0EE", text:"#42748C" },
+  { name:"Rose & Ink",            bg:"#C48A8B", text:"#111827" },
+  { name:"Rust & Warm Grey",      bg:"#DAD4CC", text:"#A8532E" },
+  { name:"Olive & White",         bg:"#FFFFFF", text:"#6B7A4F" },
+  { name:"Deep Teal & Cream",     bg:"#FAF6ED", text:"#1B4A47" },
+  { name:"Wine & Tan",            bg:"#E9DCC9", text:"#5C1F2E" },
+  { name:"Lavender & Aubergine",  bg:"#EDE7F6", text:"#4A3B52" },
+];
+
+let cur = { bg:PRESETS[0].bg, text:PRESETS[0].text, card:"", secondaryBg:"", accent:"" };
+let active = { bg:true, text:true, card:true, secondaryBg:false, accent:false };
+let activePIdx = 0;
+let activeFmt = "css";
+
+/* ── COLOUR MATH ── */
+function hexToRgb(hex) {
+  hex = hex.replace("#", "");
+  return [parseInt(hex.slice(0,2),16), parseInt(hex.slice(2,4),16), parseInt(hex.slice(4,6),16)];
+}
+function rgbToHex(r,g,b) {
+  return "#" + [r,g,b].map(v => Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,"0")).join("");
+}
+function hexMix(hexA, hexB, t) {
+  const [ar,ag,ab] = hexToRgb(hexA), [br,bg,bb] = hexToRgb(hexB);
+  return rgbToHex(br+(ar-br)*t, bg+(ag-bg)*t, bb+(ab-bb)*t);
+}
+function relLuminance(hex) {
+  const [r,g,b] = hexToRgb(hex).map(v => { v/=255; return v<=0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055,2.4); });
+  return 0.2126*r + 0.7152*g + 0.0722*b;
+}
+function contrastRatio(h1, h2) {
+  const L1 = relLuminance(h1), L2 = relLuminance(h2);
+  const lighter = Math.max(L1,L2), darker = Math.min(L1,L2);
+  return (lighter+0.05)/(darker+0.05);
+}
+function deriveAuto() {
+  return {
+    card: hexMix(cur.text, cur.bg, 0.05),
+    secondaryBg: hexMix(cur.text, cur.bg, 0.10),
+    accent: cur.text,
+  };
+}
+
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+function activeCount() { return ROLE_DEFS.filter(r => active[r.key]).length; }
+
+/* ── APPLY TO PREVIEW ── */
+function apply() {
+  const auto = deriveAuto();
+  if (!active.card)        cur.card = auto.card;
+  if (!active.secondaryBg) cur.secondaryBg = auto.secondaryBg;
+  if (!active.accent)      cur.accent = auto.accent;
+
+  const r = document.documentElement;
+  r.style.setProperty("--p-bg",           cur.bg);
+  r.style.setProperty("--p-text",         cur.text);
+  r.style.setProperty("--p-card",         cur.card);
+  r.style.setProperty("--p-bg-secondary", cur.secondaryBg);
+  r.style.setProperty("--p-accent",       cur.accent);
+
+  ROLE_DEFS.forEach(rd => syncInputs(rd.key, cur[rd.key]));
+  updateContrastBadge();
+  updateRoleCount();
+  updateFabSwatches();
+}
+
+function syncInputs(role, hex) {
+  const sw = document.getElementById("swatch" + cap(role));
+  const pk = document.getElementById("picker" + cap(role));
+  const hx = document.getElementById("hex"    + cap(role));
+  if (sw) sw.style.background = hex;
+  if (pk) pk.value = hex;
+  if (hx && document.activeElement !== hx) hx.value = hex;
+}
+
+function updateContrastBadge() {
+  const el = document.getElementById("contrastBadge");
+  if (!el) return;
+  const ratio = contrastRatio(cur.bg, cur.text);
+  let cls, label;
+  if (ratio >= 7)        { cls = "good"; label = "AAA · " + ratio.toFixed(1); }
+  else if (ratio >= 4.5) { cls = "good"; label = "AA · " + ratio.toFixed(1); }
+  else if (ratio >= 3)   { cls = "ok";   label = "AA Large · " + ratio.toFixed(1); }
+  else                   { cls = "bad";  label = "Low contrast · " + ratio.toFixed(1); }
+  el.className = "contrast-badge " + cls;
+  el.textContent = label;
+}
+
+function updateRoleCount() {
+  const el = document.getElementById("roleCount");
+  el.innerHTML = "<b>" + activeCount() + "</b> of 5 colours selected";
+}
+
+function updateFabSwatches() {
+  const el = document.getElementById("fabSwatches");
+  if (!el) return;
+  el.innerHTML = ROLE_DEFS.filter(r => active[r.key]).map(r => `<span style="background:${cur[r.key]}"></span>`).join("");
+}
+
+/* ── BUILD ALL 5 ROLE ROWS (each with a checkbox — bg/text locked on) ── */
+function buildRoleRows() {
+  const wrap = document.getElementById("allRoles");
+  wrap.innerHTML =
+    `<div class="slabel">Colour Roles</div>` +
+    `<div class="role-count" id="roleCount"></div>` +
+    ROLE_DEFS.map(r => {
+      const checkboxAttrs = r.required ? "checked disabled" : (active[r.key] ? "checked" : "");
+      const rightSlot = r.key === "text"
+        ? `<span class="contrast-badge good" id="contrastBadge"></span>`
+        : (r.required ? `<span class="role-req">Required</span>` : "");
+      const inactiveClass = (!r.required && !active[r.key]) ? " inactive" : "";
+      return `
+      <div class="role${inactiveClass}" id="roleRow${cap(r.key)}">
+        <div class="role-label">
+          <label class="role-label-left">
+            <input type="checkbox" class="role-check" data-role="${r.key}" ${checkboxAttrs}>
+            <span>${r.label} <span class="role-var">${r.cssVar}</span></span>
+          </label>
+          ${rightSlot}
+        </div>
+        <div class="role-input-row">
+          <div class="swatch-wrap">
+            <label class="swatch" id="swatch${cap(r.key)}"><input type="color" id="picker${cap(r.key)}"></label>
+            <span class="swatch-edit-badge" aria-hidden="true">
+              <svg viewBox="0 0 10 10" fill="none" stroke="white" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 1.5l2 2L3 9l-2.3.3L1 7z"/></svg>
+            </span>
+          </div>
+          <input class="hex-in" id="hex${cap(r.key)}" type="text" maxlength="7" spellcheck="false" autocomplete="off">
+        </div>
+      </div>`;
+    }).join("");
+
+  wrap.querySelectorAll(".role-check:not(:disabled)").forEach(cb => {
+    cb.addEventListener("change", () => {
+      const role = cb.dataset.role;
+      active[role] = cb.checked;
+      document.getElementById("roleRow" + cap(role)).classList.toggle("inactive", !cb.checked);
+      if (cb.checked) {
+        const auto = deriveAuto();
+        cur[role] = auto[role];
+      }
+      apply();
+    });
+  });
+
+  updateRoleCount();
+}
+
+/* ── CAROUSEL ── */
+function buildCarousel() {
+  const track = document.getElementById("paletteTrack");
+  track.innerHTML = "";
+  PRESETS.forEach((p, i) => {
+    const el = document.createElement("div");
+    el.className = "p-item" + (i === activePIdx ? " active" : "");
+    el.title = p.name;
+    el.innerHTML =
+      `<div class="p-swatches"><span style="background:${p.bg}"></span><span style="background:${p.text}"></span></div>` +
+      `<div class="p-name">${p.name}</div>`;
+    el.addEventListener("click", () => {
+      activePIdx = i;
+      cur.bg = p.bg;
+      cur.text = p.text;
+      apply();
+      buildCarousel();
+    });
+    track.appendChild(el);
+  });
+}
+
+function initDrag() {
+  const track = document.getElementById("paletteTrack");
+  let down = false, startX = 0, sl = 0, moved = false;
+  track.addEventListener("mousedown", e => { down = true; moved = false; startX = e.pageX - track.offsetLeft; sl = track.scrollLeft; track.classList.add("dragging"); });
+  track.addEventListener("mouseleave", () => { down = false; track.classList.remove("dragging"); });
+  window.addEventListener("mouseup", () => { down = false; track.classList.remove("dragging"); });
+  track.addEventListener("mousemove", e => {
+    if (!down) return;
+    e.preventDefault(); moved = true;
+    track.scrollLeft = sl - (e.pageX - track.offsetLeft - startX) * 1.4;
+  });
+}
+
+/* ── PICKER BINDING ── */
+function bindRole(role) {
+  const picker = document.getElementById("picker" + cap(role));
+  const hexIn  = document.getElementById("hex"    + cap(role));
+
+  picker.addEventListener("input", e => {
+    cur[role] = e.target.value;
+    if (role === "bg" || role === "text") activePIdx = -1;
+    apply();
+    if (role === "bg" || role === "text") buildCarousel();
+  });
+
+  hexIn.addEventListener("input", () => {
+    let v = hexIn.value.trim();
+    if (!v.startsWith("#")) v = "#" + v;
+    if (/^#[0-9A-Fa-f]{6}$/.test(v)) {
+      cur[role] = v;
+      if (role === "bg" || role === "text") activePIdx = -1;
+      apply();
+      if (role === "bg" || role === "text") buildCarousel();
+    }
+  });
+
+  hexIn.addEventListener("blur",    () => { hexIn.value = cur[role]; });
+  hexIn.addEventListener("keydown", e => { if (e.key === "Enter") hexIn.blur(); });
+}
+
+/* ── EXPORT MODAL ── */
+function activeRoles() { return ROLE_DEFS.filter(r => active[r.key]); }
+
+function formatCode() {
+  const name = document.getElementById("nameField").value.trim() || "My Palette";
+  const roles = activeRoles();
+
+  if (activeFmt === "css") {
+    const lines = roles.map(r => `  ${r.cssVar}: ${cur[r.key]};`).join("\n");
+    return `/* ${name} */\n:root {\n${lines}\n}`;
+  }
+  if (activeFmt === "json") {
+    const colors = {};
+    roles.forEach(r => colors[r.key] = cur[r.key]);
+    return JSON.stringify({ name, colors }, null, 2);
+  }
+  if (activeFmt === "figma") {
+    const tokens = {};
+    roles.forEach(r => tokens[r.figmaKey] = { $value: cur[r.key], $type: "color" });
+    return JSON.stringify({ [name]: tokens }, null, 2);
+  }
+  const lines = roles.map(r => `${r.label}:`.padEnd(14) + cur[r.key].toUpperCase()).join("\n");
+  return `Palette: ${name}\n\n${lines}`;
+}
+
+function openModal() {
+  document.getElementById("mColors").innerHTML = activeRoles().map(r =>
+    `<div class="m-cell">
+      <div class="m-swatch" style="background:${cur[r.key]}"></div>
+      <div>
+        <div class="m-role">${r.label}</div>
+        <div class="m-hex">${cur[r.key].toUpperCase()}</div>
+      </div>
+    </div>`
+  ).join("");
+  updateCode();
+  document.getElementById("modalBack").classList.add("open");
+}
+function closeModal() { document.getElementById("modalBack").classList.remove("open"); }
+function updateCode()  { document.getElementById("codeBlock").textContent = formatCode(); }
+
+/* ── WHATSAPP HANDOFF ── */
+function buildWhatsAppMessage() {
+  const paletteName = activePIdx >= 0 ? PRESETS[activePIdx].name : "Custom palette";
+  const lines = activeRoles().map(r => `${r.label}: ${cur[r.key].toUpperCase()}`).join("\n");
+  return `Hey! This is the colour theme I'm looking forward to go with 🎨\n\nPalette: ${paletteName}\n${lines}\n\nLet's move forward with this.`;
+}
+function openWhatsApp(e) {
+  e.preventDefault();
+  const url = "https://wa.me/917668047608?text=" + encodeURIComponent(buildWhatsAppMessage());
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+/* ── MOBILE DRAWER ── */
+function openPanel()  { document.getElementById("panel").classList.add("open"); document.getElementById("panelOverlay").classList.add("open"); }
+function closePanel() { document.getElementById("panel").classList.remove("open"); document.getElementById("panelOverlay").classList.remove("open"); }
+
+/* ── INIT ── */
+document.addEventListener("DOMContentLoaded", () => {
+  buildRoleRows();
+  buildCarousel();
+  initDrag();
+  ROLE_DEFS.forEach(r => bindRole(r.key));
+
+  const initAuto = deriveAuto();
+  cur.card = initAuto.card;
+  cur.secondaryBg = initAuto.secondaryBg;
+  cur.accent = initAuto.accent;
+
+  apply();
+
+  document.getElementById("btnExport").addEventListener("click", openModal);
+  document.getElementById("modalX").addEventListener("click", closeModal);
+  document.getElementById("modalBack").addEventListener("click", e => { if (e.target === document.getElementById("modalBack")) closeModal(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { closeModal(); closePanel(); } });
+
+  document.querySelectorAll(".fmt-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".fmt-tab").forEach(t => t.classList.remove("active"));
+      tab.classList.add("active");
+      activeFmt = tab.dataset.fmt;
+      updateCode();
+    });
+  });
+
+  document.getElementById("nameField").addEventListener("input", updateCode);
+
+  document.getElementById("btnCopy").addEventListener("click", async () => {
+    const code = document.getElementById("codeBlock").textContent;
+    const btn  = document.getElementById("btnCopy");
+    try { await navigator.clipboard.writeText(code); }
+    catch {
+      const sel = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById("codeBlock"));
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    btn.textContent = "Copied!";
+    btn.classList.add("copied");
+    setTimeout(() => {
+      btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M1 9V2a1 1 0 011-1h7"/></svg> Copy to clipboard`;
+      btn.classList.remove("copied");
+    }, 2000);
+  });
+
+document.getElementById("ctaGetStarted1").addEventListener("click", openWhatsApp);
+  document.getElementById("ctaGetStarted2").addEventListener("click", openWhatsApp);
+
+  document.getElementById("fabCustomize").addEventListener("click", openPanel);
+  document.getElementById("panelClose").addEventListener("click", closePanel);
+  document.getElementById("panelOverlay").addEventListener("click", closePanel);
+});
+</script>
+</body>
+</html>
